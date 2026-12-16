@@ -1,0 +1,123 @@
+
+// ==================================================
+// CMS Medicare Inpatient Analytics - 2024
+// Power BI DAX Measures
+// ==================================================
+
+// 01 - UTILIZATION
+
+Total Discharges =
+SUM(fact_inpatient_services[total_discharges])
+
+Hospital Count =
+DISTINCTCOUNT(dim_hospital[hospital_id])
+
+Reporting Hospital Count =
+DISTINCTCOUNT(fact_inpatient_services[hospital_id])
+
+Hospital Reporting Pct =
+DIVIDE([Reporting Hospital Count], [Hospital Count])
+
+
+// 02 - FINANCIAL
+
+Estimated Total Medicare Payments =
+SUMX(
+    fact_inpatient_services,
+    fact_inpatient_services[avg_medicare_payment] *
+    fact_inpatient_services[total_discharges]
+)
+
+Estimated Total Payments =
+SUMX(
+    fact_inpatient_services,
+    fact_inpatient_services[avg_total_payment] *
+    fact_inpatient_services[total_discharges]
+)
+
+Estimated Total Submitted Charges =
+SUMX(
+    fact_inpatient_services,
+    fact_inpatient_services[avg_submitted_charges] *
+    fact_inpatient_services[total_discharges]
+)
+
+Weighted Avg Medicare Payment =
+DIVIDE(
+    [Estimated Total Medicare Payments],
+    [Total Discharges]
+)
+
+Weighted Avg Total Payment =
+DIVIDE(
+    [Estimated Total Payments],
+    [Total Discharges]
+)
+
+Weighted Avg Submitted Charges =
+DIVIDE(
+    [Estimated Total Submitted Charges],
+    [Total Discharges]
+)
+
+
+// 03 - NATIONAL BENCHMARKING
+
+// Remove state filters while preserving DRG filters.
+
+National Total Discharges =
+CALCULATE(
+    [Total Discharges],
+    REMOVEFILTERS(dim_hospital[state_abbreviation])
+)
+
+Pct of National Discharges =
+DIVIDE(
+    [Total Discharges],
+    [National Total Discharges]
+)
+
+National Weighted Avg Medicare Payment =
+CALCULATE(
+    [Weighted Avg Medicare Payment],
+    REMOVEFILTERS(dim_hospital[state_abbreviation])
+)
+
+Medicare Payment Variance Pct =
+DIVIDE(
+    [Weighted Avg Medicare Payment] -
+    [National Weighted Avg Medicare Payment],
+    [National Weighted Avg Medicare Payment]
+)
+
+
+// 04 - RANKINGS
+
+// Rank against all states while retaining DRG context.
+// Suppress rankings in grand total rows.
+
+State Discharge Rank =
+IF(
+    ISINSCOPE(dim_hospital[state_abbreviation]),
+    RANKX(
+        ALL(dim_hospital[state_abbreviation]),
+        [Total Discharges],
+        ,
+        DESC,
+        DENSE
+    ),
+    BLANK()
+)
+
+State Medicare Payment Rank =
+IF(
+    ISINSCOPE(dim_hospital[state_abbreviation]),
+    RANKX(
+        ALL(dim_hospital[state_abbreviation]),
+        [Weighted Avg Medicare Payment],
+        ,
+        DESC,
+        DENSE
+    ),
+    BLANK()
+)
